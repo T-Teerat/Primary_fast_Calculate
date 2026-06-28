@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>คิดเลขเร็ว</title>
+<!-- KaTeX สำหรับ render LaTeX -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"
+  onload="renderMathWhenReady()"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&family=Space+Grotesk:wght@500;700&display=swap');
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --card: #22263a;
+    --accent: #4f8ef7;
+    --accent2: #a78bfa;
+    --green: #34d399;
+    --red: #f87171;
+    --yellow: #fbbf24;
+    --text: #e8eaf6;
+    --muted: #8892b0;
+    --border: #2e3250;
+    --radius: 14px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Sarabun', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .screen { display: none; width: 100%; max-width: 540px; animation: fadeUp .35s ease; }
+  .screen.active { display: block; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(18px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .top-bar { text-align: center; margin-bottom: 32px; }
+  .top-bar .logo {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 2rem; font-weight: 700;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text; letter-spacing: -1px;
+  }
+  .top-bar p { color: var(--muted); font-size: .9rem; margin-top: 4px; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 32px;
+  }
+
+  label {
+    display: block; font-size: .82rem; color: var(--muted);
+    margin-bottom: 6px; font-weight: 600;
+    letter-spacing: .05em; text-transform: uppercase;
+  }
+  .field-group { margin-bottom: 18px; }
+
+  input[type="text"], input[type="number"] {
+    width: 100%;
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'Sarabun', sans-serif;
+    font-size: 1rem;
+    padding: 11px 14px;
+    outline: none;
+    transition: border-color .2s;
+  }
+  input[type="text"]:focus, input[type="number"]:focus { border-color: var(--accent); }
+  input[type="number"]::-webkit-inner-spin-button { opacity: .4; }
+
+  /* student info card after lookup */
+  .student-card {
+    margin-top: 12px;
+    background: var(--card);
+    border: 1.5px solid var(--green);
+    border-radius: 10px;
+    padding: 14px 16px;
+    display: none;
+  }
+  .student-card.show { display: block; }
+  .student-card .sc-name {
+    font-size: 1.1rem; font-weight: 700; color: var(--green);
+  }
+  .student-card .sc-meta {
+    font-size: .88rem; color: var(--muted); margin-top: 4px;
+  }
+  .student-card .sc-meta span { color: var(--text); font-weight: 600; }
+
+  .error-msg {
+    background: rgba(248,113,113,.12);
+    border: 1px solid var(--red);
+    border-radius: 8px; color: var(--red);
+    font-size: .9rem; padding: 10px 14px;
+    margin-top: 12px; display: none;
+  }
+  .error-msg.show { display: block; }
+
+  /* spinner */
+  .spinner {
+    width: 18px; height: 18px;
+    border: 2.5px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    margin: 12px auto;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* buttons */
+  .btn {
+    display: block; width: 100%; padding: 13px;
+    border: none; border-radius: 9px;
+    font-family: 'Sarabun', sans-serif;
+    font-size: 1.05rem; font-weight: 700;
+    cursor: pointer;
+    transition: filter .15s, transform .1s;
+    margin-top: 20px;
+  }
+  .btn:disabled { opacity: .4; cursor: not-allowed; filter: none; }
+  .btn:not(:disabled):hover { filter: brightness(1.1); }
+  .btn:not(:disabled):active { transform: scale(.98); }
+  .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; }
+  .btn-success { background: var(--green); color: #0a1a12; }
+  .btn-outline {
+    background: transparent;
+    border: 1.5px solid var(--border);
+    color: var(--muted); margin-top: 10px;
+  }
+
+  /* quiz */
+  .quiz-header {
+    display: flex; justify-content: space-between;
+    align-items: flex-start; margin-bottom: 20px; gap: 10px;
+  }
+  .quiz-header .student-info { font-size: .9rem; color: var(--muted); line-height: 1.6; }
+  .quiz-header .student-info strong { color: var(--accent2); font-size: 1rem; display: block; }
+
+  .progress-wrap {
+    background: var(--card); border-radius: 99px;
+    height: 6px; margin-bottom: 24px; overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 99px; transition: width .4s ease;
+  }
+
+  .questions-list { display: flex; flex-direction: column; gap: 12px; }
+
+  .q-row {
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    display: grid;
+    grid-template-columns: 28px 1fr 96px;
+    align-items: center;
+    gap: 12px;
+    transition: border-color .2s;
+  }
+  .q-row.answered { border-color: var(--accent); }
+  .q-num {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: .78rem; font-weight: 700;
+    color: var(--muted); text-align: center;
+  }
+  .q-text {
+    font-size: 1rem; font-weight: 600; line-height: 1.5;
+  }
+  /* KaTeX inline */
+  .q-text .katex { font-size: 1.05em; }
+  .q-row input[type="number"] {
+    width: 90px; text-align: center;
+    padding: 8px 10px; font-size: 1rem; font-weight: 700;
+  }
+
+  /* results */
+  .score-circle {
+    width: 120px; height: 120px; border-radius: 50%;
+    background: conic-gradient(var(--green) calc(var(--pct) * 1%), var(--card) 0);
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 20px; position: relative;
+  }
+  .score-circle::before {
+    content: ''; position: absolute; inset: 10px;
+    border-radius: 50%; background: var(--surface);
+  }
+  .score-circle .score-num {
+    position: relative; z-index: 1;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.8rem; font-weight: 700;
+    color: var(--green); line-height: 1; text-align: center;
+  }
+  .score-circle .score-num small {
+    display: block; font-size: .75rem;
+    color: var(--muted); font-family: 'Sarabun', sans-serif; margin-top: 2px;
+  }
+
+  .result-meta {
+    text-align: center; font-size: .95rem;
+    color: var(--muted); margin-bottom: 20px; line-height: 1.7;
+  }
+  .result-meta strong { color: var(--text); }
+
+  .result-list {
+    display: flex; flex-direction: column; gap: 8px;
+    max-height: 360px; overflow-y: auto;
+  }
+  .result-list::-webkit-scrollbar { width: 4px; }
+  .result-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .r-row {
+    display: grid;
+    grid-template-columns: 22px 1fr auto auto;
+    align-items: center; gap: 10px;
+    background: var(--card); border-radius: 8px;
+    padding: 10px 14px;
+    border-left: 3px solid var(--border);
+    font-size: .92rem;
+  }
+  .r-row.correct { border-left-color: var(--green); }
+  .r-row.wrong   { border-left-color: var(--red); }
+  .r-num { font-size: .72rem; color: var(--muted); font-weight: 700; }
+  .r-q   { color: var(--text); font-weight: 600; }
+  .r-q .katex { font-size: .95em; }
+  .r-ans { font-weight: 700; }
+  .r-row.correct .r-ans { color: var(--green); }
+  .r-row.wrong   .r-ans { color: var(--red); }
+  .r-correct-ans { font-size: .8rem; color: var(--muted); }
+  .r-row.correct .r-correct-ans { display: none; }
+
+  .save-status {
+    text-align: center; margin-top: 14px;
+    font-size: .85rem; min-height: 22px;
+  }
+  .save-status.saving { color: var(--yellow); }
+  .save-status.saved  { color: var(--green); }
+  .save-status.err    { color: var(--red); }
+
+  @media (max-width: 480px) {
+    .card { padding: 20px 16px; }
+    .q-row { grid-template-columns: 22px 1fr; }
+    .q-row input[type="number"] { grid-column: 2; width: 80px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== CONFIG ===== -->
+<script>
+// ════════════════════════════════════════════════════════════
+//  1. URL ของ Google Apps Script Web App
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw079vlY1Wg7sZ4IO-ako54MyAPH4hEnghj0ufE2hIeUU3a6-CruBlDomYh8TT0-d3Arg/exec";
+
+//  2. โจทย์ 20 ข้อ  —  ใช้ LaTeX ได้เลย เขียนใน $...$ หรือ \(...\)
+//     format: { q: "โจทย์ (LaTeX OK)", a: คำตอบตัวเลข }
+const QUESTIONS = [
+  { q: "$15 + 27$",                   a: 42  },
+  { q: "$84 - 36$",                   a: 48  },
+  { q: "$9 \\times 7$",              a: 63  },
+  { q: "$72 \\div 8$",               a: 9   },
+  { q: "$125 + 68$",                  a: 193 },
+  { q: "$200 - 47$",                  a: 153 },
+  { q: "$6 \\times 13$",             a: 78  },
+  { q: "$96 \\div 12$",              a: 8   },
+  { q: "$37 + 58$",                   a: 95  },
+  { q: "$150 - 86$",                  a: 64  },
+  { q: "$7 \\times 15$",             a: 105 },
+  { q: "$144 \\div 9$",              a: 16  },
+  { q: "$\\frac{3}{4} + \\frac{1}{2}$",  a: 1.25 },
+  { q: "$\\frac{5}{6} - \\frac{1}{3}$",  a: 0.5  },
+  { q: "$2^{8}$",                     a: 256 },
+  { q: "$\\sqrt{144}$",              a: 12  },
+  { q: "$49 + 76$",                   a: 125 },
+  { q: "$500 - 237$",                 a: 263 },
+  { q: "$12 \\times 12$",            a: 144 },
+  { q: "$225 \\div 25$",             a: 9   },
+];
+// ════════════════════════════════════════════════════════════
+</script>
+
+<!-- ===== SCREEN 1: LOGIN ===== -->
+<div id="screen-login" class="screen active">
+  <div class="top-bar">
+    <div class="logo">คิดเลขเร็ว ⚡</div>
+    <p>พิมพ์รหัสนักเรียนเพื่อเริ่มทำข้อสอบ</p>
+  </div>
+  <div class="card">
+    <div class="field-group">
+      <label for="inp-code">รหัสนักเรียน</label>
+      <input type="text" id="inp-code" placeholder="เช่น 12345" autocomplete="off" autofocus>
+    </div>
+
+    <div id="loading-name" style="display:none"><div class="spinner"></div></div>
+
+    <!-- แสดงข้อมูลนักเรียนที่ดึงมาได้ -->
+    <div class="student-card" id="student-card">
+      <div class="sc-name" id="sc-name">—</div>
+      <div class="sc-meta">
+        ชั้น <span id="sc-class">—</span> &nbsp;|&nbsp; เลขที่ <span id="sc-no">—</span>
+      </div>
+    </div>
+
+    <div class="error-msg" id="login-error">ไม่พบรหัสนี้ในระบบ กรุณาตรวจสอบอีกครั้ง</div>
+    <button class="btn btn-primary" id="btn-login" disabled>เข้าสู่ระบบ →</button>
+  </div>
+</div>
+
+<!-- ===== SCREEN 2: QUIZ ===== -->
+<div id="screen-quiz" class="screen">
+  <div class="top-bar">
+    <div class="logo">คิดเลขเร็ว ⚡</div>
+  </div>
+  <div class="card">
+    <div class="quiz-header">
+      <div class="student-info">
+        <strong id="q-student-name">—</strong>
+        ชั้น <span id="q-class">—</span> เลขที่ <span id="q-no">—</span>
+      </div>
+      <div style="font-size:.82rem;color:var(--muted);white-space:nowrap;">20 ข้อ</div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-bar" id="progress-bar" style="width:0%"></div>
+    </div>
+    <div class="questions-list" id="questions-list"></div>
+    <button class="btn btn-success" id="btn-submit">ส่งคำตอบ ✓</button>
+  </div>
+</div>
+
+<!-- ===== SCREEN 3: RESULTS ===== -->
+<div id="screen-result" class="screen">
+  <div class="top-bar">
+    <div class="logo">ผลคะแนน 📊</div>
+  </div>
+  <div class="card">
+    <div class="score-circle" id="score-circle">
+      <div class="score-num">
+        <span id="res-score">—</span>
+        <small>/ 20</small>
+      </div>
+    </div>
+    <div class="result-meta">
+      <strong id="res-name">—</strong><br>
+      ชั้น <span id="res-class">—</span> &nbsp;|&nbsp; เลขที่ <span id="res-no">—</span>
+    </div>
+    <div class="result-list" id="result-list"></div>
+    <div class="save-status" id="save-status"></div>
+    <button class="btn btn-outline" id="btn-retry">ทำแบบทดสอบอีกครั้ง</button>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════
+let studentCode  = "";
+let studentName  = "";
+let studentClass = "";
+let studentNo    = "";
+let studentCache = {};
+let lookupTimer  = null;
+let katexReady   = false;
+
+// KaTeX auto-render เมื่อโหลดเสร็จ
+function renderMathWhenReady() {
+  katexReady = true;
+}
+
+function renderLatexIn(el) {
+  if (!katexReady || typeof renderMathInElement === 'undefined') {
+    // ลอง retry 200ms ถ้า KaTeX ยังโหลดไม่เสร็จ
+    setTimeout(() => renderLatexIn(el), 200);
+    return;
+  }
+  renderMathInElement(el, {
+    delimiters: [
+      { left: "$$", right: "$$", display: true  },
+      { left: "$",  right: "$",  display: false },
+      { left: "\\(", right: "\\)", display: false },
+      { left: "\\[", right: "\\]", display: true  },
+    ],
+    throwOnError: false,
+  });
+}
+
+// ══════════════════════════════════════
+//  SCREENS
+// ══════════════════════════════════════
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+// ══════════════════════════════════════
+//  LOGIN
+// ══════════════════════════════════════
+const inpCode     = document.getElementById('inp-code');
+const btnLogin    = document.getElementById('btn-login');
+const studentCard = document.getElementById('student-card');
+const loginError  = document.getElementById('login-error');
+const loadingName = document.getElementById('loading-name');
+
+inpCode.addEventListener('input', () => {
+  const code = inpCode.value.trim();
+  studentCard.classList.remove('show');
+  loginError.classList.remove('show');
+  btnLogin.disabled = true;
+
+  clearTimeout(lookupTimer);
+  if (!code) return;
+
+  if (studentCache[code]) {
+    showStudentCard(code, studentCache[code]);
+    return;
+  }
+
+  loadingName.style.display = 'block';
+  lookupTimer = setTimeout(() => lookupStudent(code), 500);
+});
+
+async function lookupStudent(code) {
+  try {
+    const url = `${APPS_SCRIPT_URL}?action=getStudent&code=${encodeURIComponent(code)}`;
+    const res  = await fetch(url);
+    const data = await res.json();
+    loadingName.style.display = 'none';
+
+    if (data.name) {
+      studentCache[code] = data;
+      if (inpCode.value.trim() === code) showStudentCard(code, data);
+    } else {
+      if (inpCode.value.trim() === code) loginError.classList.add('show');
+    }
+  } catch(e) {
+    loadingName.style.display = 'none';
+    if (inpCode.value.trim() === code) loginError.classList.add('show');
+  }
+}
+
+function showStudentCard(code, data) {
+  document.getElementById('sc-name').textContent  = data.name;
+  document.getElementById('sc-class').textContent = data.class || '—';
+  document.getElementById('sc-no').textContent    = data.no    || '—';
+  studentCard.classList.add('show');
+  btnLogin.disabled = false;
+  btnLogin._data = data;
+}
+
+btnLogin.addEventListener('click', () => {
+  const d = btnLogin._data || studentCache[inpCode.value.trim()] || {};
+  studentCode  = inpCode.value.trim();
+  studentName  = d.name  || '—';
+  studentClass = d.class || '—';
+  studentNo    = d.no    || '—';
+  startQuiz();
+});
+
+inpCode.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !btnLogin.disabled) btnLogin.click();
+});
+
+// ══════════════════════════════════════
+//  QUIZ
+// ══════════════════════════════════════
+function startQuiz() {
+  document.getElementById('q-student-name').textContent = studentName;
+  document.getElementById('q-class').textContent        = studentClass;
+  document.getElementById('q-no').textContent           = studentNo;
+
+  const list = document.getElementById('questions-list');
+  list.innerHTML = '';
+
+  QUESTIONS.forEach((q, i) => {
+    const row = document.createElement('div');
+    row.className = 'q-row';
+    row.innerHTML = `
+      <div class="q-num">${i + 1}</div>
+      <div class="q-text">${q.q} <span style="color:var(--muted)"> = ?</span></div>
+      <input type="number" id="ans-${i}" placeholder="…" autocomplete="off" step="any">
+    `;
+    list.appendChild(row);
+
+    const inp = row.querySelector('input');
+    inp.addEventListener('input', () => {
+      row.classList.toggle('answered', inp.value !== '');
+      updateProgress();
+    });
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        const next = document.getElementById(`ans-${i+1}`);
+        if (next) next.focus();
+        else document.getElementById('btn-submit').focus();
+      }
+    });
+  });
+
+  // render LaTeX ใน question list
+  renderLatexIn(list);
+  updateProgress();
+  showScreen('quiz');
+  document.getElementById('ans-0')?.focus();
+}
+
+function updateProgress() {
+  const filled = document.querySelectorAll('.q-row.answered').length;
+  document.getElementById('progress-bar').style.width =
+    `${(filled / QUESTIONS.length) * 100}%`;
+}
+
+document.getElementById('btn-submit').addEventListener('click', submitQuiz);
+
+function submitQuiz() {
+  const answers = QUESTIONS.map((_, i) => {
+    const val = document.getElementById(`ans-${i}`).value;
+    return val === '' ? null : parseFloat(val);
+  });
+
+  const unanswered = answers.filter(a => a === null).length;
+  if (unanswered > 0 && !confirm(`ยังมี ${unanswered} ข้อที่ยังไม่ได้ตอบ ต้องการส่งเลยไหม?`)) return;
+
+  showResults(answers);
+}
+
+// ══════════════════════════════════════
+//  RESULTS
+// ══════════════════════════════════════
+function showResults(answers) {
+  let score = 0;
+  const resultList = document.getElementById('result-list');
+  resultList.innerHTML = '';
+
+  QUESTIONS.forEach((q, i) => {
+    const userAns = answers[i];
+    // เทียบทศนิยม tolerance เล็กน้อย
+    const correct = userAns !== null && Math.abs(userAns - q.a) < 1e-9;
+    if (correct) score++;
+
+    const row = document.createElement('div');
+    row.className = `r-row ${correct ? 'correct' : 'wrong'}`;
+    row.innerHTML = `
+      <div class="r-num">${i + 1}</div>
+      <div class="r-q">${q.q}</div>
+      <div class="r-ans">${userAns !== null ? userAns : '—'}</div>
+      <div class="r-correct-ans">✓ ${q.a}</div>
+    `;
+    resultList.appendChild(row);
+  });
+
+  // render LaTeX ใน result list
+  renderLatexIn(resultList);
+
+  const pct = Math.round((score / QUESTIONS.length) * 100);
+  document.getElementById('score-circle').style.setProperty('--pct', pct);
+  document.getElementById('res-score').textContent = score;
+  document.getElementById('res-name').textContent  = studentName;
+  document.getElementById('res-class').textContent = studentClass;
+  document.getElementById('res-no').textContent    = studentNo;
+
+  showScreen('result');
+  saveToSheets(answers, score);
+}
+
+// ══════════════════════════════════════
+//  SAVE TO GOOGLE SHEETS
+// ══════════════════════════════════════
+async function saveToSheets(answers, score) {
+  const statusEl = document.getElementById('save-status');
+  statusEl.textContent = '⏳ กำลังบันทึกข้อมูล…';
+  statusEl.className = 'save-status saving';
+
+  const payload = {
+    action:    'saveResult',
+    code:      studentCode,
+    name:      studentName,
+    class:     studentClass,
+    no:        studentNo,
+    score,
+    timestamp: new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' }),
+    answers:   answers.map((a, i) => ({
+      q:       QUESTIONS[i].q,
+      userAns: a,
+      correct: QUESTIONS[i].a,
+      ok:      a !== null && Math.abs(a - QUESTIONS[i].a) < 1e-9,
+    })),
+  };
+
+  try {
+    await fetch(APPS_SCRIPT_URL, {
+      method:  'POST',
+      mode:    'no-cors',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify(payload),
+    });
+    statusEl.textContent = '✅ บันทึกข้อมูลสำเร็จแล้ว';
+    statusEl.className = 'save-status saved';
+  } catch(e) {
+    statusEl.textContent = '❌ บันทึกไม่สำเร็จ — กรุณาแจ้งครู';
+    statusEl.className = 'save-status err';
+  }
+}
+
+// ══════════════════════════════════════
+//  RETRY
+// ══════════════════════════════════════
+document.getElementById('btn-retry').addEventListener('click', () => {
+  inpCode.value = '';
+  studentCard.classList.remove('show');
+  loginError.classList.remove('show');
+  btnLogin.disabled = true;
+  studentCode = studentName = studentClass = studentNo = '';
+  showScreen('login');
+  inpCode.focus();
+});
+</script>
+
+</body>
+</html>
